@@ -30,18 +30,50 @@ jobs:
           distribution: "temurin"
           java-version: "21"
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+      - name: Configure preinstalled Android SDK
+        shell: bash
+        run: |
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          if [ ! -d "$SDK_ROOT" ]; then
+            echo "Android SDK directory not found at $SDK_ROOT"
+            exit 1
+          fi
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "$SDK_ROOT/platform-tools" >> "$GITHUB_PATH"
+
+          SDKMANAGER=""
+          if [ -x "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" ]; then
+            SDKMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+          else
+            SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -maxdepth 3 -type f -name sdkmanager 2>/dev/null | head -n 1 || true)"
+          fi
+
+          if [ -n "$SDKMANAGER" ]; then
+            set +o pipefail
+            yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
+            if [ ! -d "$SDK_ROOT/platforms/android-35" ] || [ ! -d "$SDK_ROOT/build-tools/35.0.0" ] || [ ! -d "$SDK_ROOT/platform-tools" ]; then
+              yes | "$SDKMANAGER" --install "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+            fi
+            set -o pipefail
+          elif [ ! -d "$SDK_ROOT/platforms/android-35" ] || [ ! -d "$SDK_ROOT/build-tools/35.0.0" ]; then
+            echo "sdkmanager not found and required SDK packages missing under $SDK_ROOT"
+            exit 1
+          fi
+          echo "Android SDK ready at $SDK_ROOT"
+          ls -la "$SDK_ROOT/platforms" "$SDK_ROOT/build-tools" || true
 
       - name: Install web dependencies & build dist
         run: |
-          npm install
+          npm install --legacy-peer-deps --no-audit --no-fund
           npm run build
 
       - name: Add Capacitor Android project
         run: |
-          npm install --no-save @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7
+          npm install --no-save --legacy-peer-deps --no-audit --no-fund @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7
+          rm -rf android
           npx cap add android
+          echo "sdk.dir=$ANDROID_HOME" > android/local.properties
           npx cap sync android
 
       - name: Configure landscape lock, icons & USB/Bluetooth permissions
@@ -51,14 +83,12 @@ jobs:
             const fs = require("fs");
             const p = process.argv[1];
             let xml = fs.readFileSync(p, "utf8");
-            // Lock main activity to landscape
             xml = xml.replace(
               /<activity([^>]*android:name="\.MainActivity"[^>]*)>/,
               (m, attrs) => attrs.includes("screenOrientation")
                 ? m
                 : `<activity${attrs} android:screenOrientation="sensorLandscape">`
             );
-            // Add USB host, Bluetooth, and network permissions
             const perms = [
               `<uses-feature android:name="android.hardware.usb.host" android:required="false" />`,
               `<uses-permission android:name="android.permission.BLUETOOTH" />`,
@@ -71,7 +101,6 @@ jobs:
             }
             fs.writeFileSync(p, xml, "utf8");
           ' "$MANIFEST"
-          # Apply app launcher icon safely to existing raster mipmap densities only
           if [ -f "public/icons/icon-512.png" ]; then
             for dir in android/app/src/main/res/mipmap-*dpi; do
               if [ -d "$dir" ]; then
@@ -86,11 +115,13 @@ jobs:
         working-directory: android
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon
+          ./gradlew assembleDebug --no-daemon --stacktrace
+          ls -lh app/build/outputs/apk/debug/app-debug.apk
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: quantum-analyzer-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
           retention-days: 30

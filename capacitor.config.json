@@ -2,7 +2,6 @@
   "appId": "com.victoriadutaexpansi.quantumanalyzer",
   "appName": "QUANTUM ANALYZER",
   "webDir": "dist",
-  "bundledWebRuntime": false,
   "server": {
     "androidScheme": "https"
   },
