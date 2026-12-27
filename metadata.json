@@ -1,0 +1,6 @@
+{
+  "name": "QUANTUM ANALYZER",
+  "description": "Konsol pemeriksaan visual 10 organ vital dan parameter biometrik klinis (tensi, gula darah, kolesterol, asam urat, SpO2) dengan tampilan horizontal.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

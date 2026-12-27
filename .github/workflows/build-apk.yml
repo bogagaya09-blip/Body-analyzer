@@ -1,0 +1,96 @@
+name: Build Android APK
+
+on:
+  push:
+    branches:
+      - main
+      - master
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-apk:
+    name: Build Quantum Analyzer APK
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: "temurin"
+          java-version: "21"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install web dependencies & build dist
+        run: |
+          npm install
+          npm run build
+
+      - name: Add Capacitor Android project
+        run: |
+          npm install --no-save @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7
+          npx cap add android
+          npx cap sync android
+
+      - name: Configure landscape lock, icons & USB/Bluetooth permissions
+        run: |
+          MANIFEST="android/app/src/main/AndroidManifest.xml"
+          node -e '
+            const fs = require("fs");
+            const p = process.argv[1];
+            let xml = fs.readFileSync(p, "utf8");
+            // Lock main activity to landscape
+            xml = xml.replace(
+              /<activity([^>]*android:name="\.MainActivity"[^>]*)>/,
+              (m, attrs) => attrs.includes("screenOrientation")
+                ? m
+                : `<activity${attrs} android:screenOrientation="sensorLandscape">`
+            );
+            // Add USB host, Bluetooth, and network permissions
+            const perms = [
+              `<uses-feature android:name="android.hardware.usb.host" android:required="false" />`,
+              `<uses-permission android:name="android.permission.BLUETOOTH" />`,
+              `<uses-permission android:name="android.permission.BLUETOOTH_ADMIN" />`,
+              `<uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />`,
+              `<uses-permission android:name="android.permission.BLUETOOTH_SCAN" />`
+            ].filter((line) => !xml.includes(line.split(" ")[1]));
+            if (perms.length) {
+              xml = xml.replace("<application", perms.join("\n    ") + "\n\n    <application");
+            }
+            fs.writeFileSync(p, xml, "utf8");
+          ' "$MANIFEST"
+          # Apply app launcher icon safely to existing raster mipmap densities only
+          if [ -f "public/icons/icon-512.png" ]; then
+            for dir in android/app/src/main/res/mipmap-*dpi; do
+              if [ -d "$dir" ]; then
+                [ -f "$dir/ic_launcher.png" ] && cp public/icons/icon-512.png "$dir/ic_launcher.png"
+                [ -f "$dir/ic_launcher_round.png" ] && cp public/icons/icon-512.png "$dir/ic_launcher_round.png"
+                [ -f "$dir/ic_launcher_foreground.png" ] && cp public/icons/icon-512.png "$dir/ic_launcher_foreground.png"
+              fi
+            done
+          fi
+
+      - name: Build Debug APK
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: quantum-analyzer-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 30

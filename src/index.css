@@ -1,0 +1,121 @@
+@import "tailwindcss";
+
+html,
+body,
+#root {
+  position: fixed;
+  inset: 0;
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background-color: #121e2e;
+  overscroll-behavior: none;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+@keyframes bio-spin-slow {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes bio-spin-reverse {
+  from {
+    transform: rotate(360deg);
+  }
+  to {
+    transform: rotate(0deg);
+  }
+}
+
+@keyframes bio-pulse-ring {
+  0% {
+    transform: scale(0.88);
+    opacity: 0.72;
+  }
+  100% {
+    transform: scale(1.42);
+    opacity: 0;
+  }
+}
+
+@keyframes bio-scan-sweep {
+  0% {
+    transform: translateY(-100%);
+    opacity: 0;
+  }
+  15% {
+    opacity: 0.95;
+  }
+  85% {
+    opacity: 0.95;
+  }
+  100% {
+    transform: translateY(115%);
+    opacity: 0;
+  }
+}
+
+@keyframes bio-ecg-draw {
+  0% {
+    stroke-dashoffset: 380;
+  }
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes bio-glow-breathe {
+  0%, 100% {
+    opacity: 0.4;
+    transform: scale(0.96);
+  }
+  50% {
+    opacity: 0.85;
+    transform: scale(1.06);
+  }
+}
+
+.bio-grid-bg {
+  background-image:
+    linear-gradient(to right, rgba(34, 211, 238, 0.05) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(34, 211, 238, 0.05) 1px, transparent 1px);
+  background-size: 28px 28px;
+}
+
+.bio-spin-slow {
+  animation: bio-spin-slow 14s linear infinite;
+}
+
+.bio-spin-reverse {
+  animation: bio-spin-reverse 9s linear infinite;
+}
+
+.bio-pulse-ring {
+  animation: bio-pulse-ring 2.4s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+
+.bio-pulse-ring-delay {
+  animation: bio-pulse-ring 2.4s cubic-bezier(0.16, 1, 0.3, 1) 1.2s infinite;
+}
+
+.bio-scan-beam {
+  animation: bio-scan-sweep 2.1s ease-in-out infinite;
+}
+
+.bio-ecg-trace {
+  stroke-dasharray: 380;
+  stroke-dashoffset: 380;
+  animation: bio-ecg-draw 1.8s linear infinite;
+}
+
+.bio-glow-breathe {
+  animation: bio-glow-breathe 2.8s ease-in-out infinite;
+}
